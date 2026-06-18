@@ -1,0 +1,1468 @@
+{% extends "base.html" %}
+{% block title %}SEO Suite{% endblock %}
+{% block content %}
+<style>
+    .console { 
+        background: #000; 
+        color: #0f0; 
+        font-family: monospace; 
+        font-size: 0.8rem; 
+        height: 150px; 
+        overflow-y: auto; 
+        padding: 10px; 
+    }
+    .structure-box { 
+        background: #f8f9fa; 
+        border: 1px solid #ccc; 
+        padding: 10px; 
+        max-height: 200px; 
+        overflow-y: auto; 
+        font-family: monospace; 
+        font-size: 0.7rem; 
+        white-space: pre-wrap; 
+    }
+    .url-list { 
+        max-height: 200px; 
+        overflow-y: auto; 
+        font-size: 0.85rem; 
+    }
+</style>
+
+<div class="container-fluid">
+    <h2 class="mb-4 d-flex align-items-center gap-3">
+        🌍 SEO Suite 
+        <span class="badge bg-success">v17</span>
+    </h2>
+
+    <!-- ALERTA GLOBAL DE ERRORES -->
+    <div id="statusAlert" class="alert alert-danger d-none" role="alert"></div>
+
+    <ul class="nav nav-tabs mb-4" id="myTab" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#home">1. Estrategia</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#lab">2. Laboratorio</button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#bruto">3. Bruto</button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- TAB ESTRATEGIA -->
+        <div class="tab-pane fade show active" id="home">
+            <!-- Mini guía pestaña estrategia -->
+            <div class="alert alert-light border small mb-3">
+                <strong>Cómo funciona esta pestaña:</strong><br>
+                1) Pega tus keywords y, si tienes, un Excel histórico de clusters. <br>
+                2) Elige país, idioma y motor de búsqueda (Google oficial, scraping o DuckDuckGo).<br>
+                3) Define <strong>Top N</strong> (nº de resultados por keyword) y <strong>Strict</strong> (qué tan exigente es el match entre keywords).<br>
+                4) Opcional: indica tu <strong>dominio objetivo</strong> para ver en qué clusters ya rankeas (<em>OWNED</em>) y cuáles son oportunidad.
+            </div>
+
+            <div class="card shadow p-4 mb-4" id="configPanel">
+                <form id="runForm">
+                    <div class="row g-3">
+                        <div class="col-md-5 border-end">
+                            <label class="fw-bold">Keywords:</label>
+                            <textarea name="keywords" class="form-control mb-2" rows="6" required placeholder="Una keyword por línea"></textarea>
+                            <div class="small text-muted mb-2">Tip: pega aquí tu lista de keywords, mínimo 2.</div>
+                            <label>Excel Histórico:</label>
+                            <input type="file" name="history_file" class="form-control form-control-sm">
+                        </div>
+                        <div class="col-md-7">
+                            <!-- GEO -->
+                            <div class="row mb-2">
+                                <div class="col">
+                                    <label class="fw-bold">País:</label>
+                                    <select name="gl" class="form-select">
+                                        <option value="es">🇪🇸 España</option>
+                                        <option value="us">🇺🇸 USA</option>
+                                    </select>
+                                </div>
+                                <div class="col">
+                                    <label class="fw-bold">Idioma:</label>
+                                    <select name="hl" class="form-select">
+                                        <option value="es">Español</option>
+                                        <option value="en">Inglés</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <label class="fw-bold mt-2">Motor:</label>
+                            <select name="mode" class="form-select mb-2" id="modeSelect">
+                                <option value="dataforseo" selected>DataForSEO (Predeterminado)</option>
+                                <option value="ddg">DuckDuckGo (Gratis)</option>
+                                <option value="google_official">Google API Oficial</option>
+                                <option value="serpapi">SerpApi (Google)</option>
+                                <option value="google_scraping">Google Scraping (Sin Cookie)</option>
+                                <option value="google_nuclear">Google Nuclear (Con Cookie)</option>
+                            </select>
+                            
+                            <!-- OPCIONES API GOOGLE -->
+                            <div id="optsCSE" style="display:none;" class="alert alert-info p-2 mb-2">
+                                <div class="row g-1">
+                                    <div class="col-6">
+                                        <input type="text" name="google_cse_key" class="form-control form-control-sm" placeholder="API Key">
+                                    </div>
+                                    <div class="col-6" id="cxContainer">
+                                        <input type="text" name="google_cse_cx" class="form-control form-control-sm" placeholder="CX ID">
+                                    </div>
+                                </div>
+                                <div class="small mt-1">Necesitas un motor de búsqueda personalizado (CSE) de Google o SerpApi Key.</div>
+                            </div>
+
+                            <!-- OPCIONES DataForSEO (override avanzado explícito) -->
+                            <details id="optsDFS" class="alert alert-warning p-2 mb-2">
+                                <summary class="fw-semibold">Override avanzado de credenciales DataForSEO (opcional)</summary>
+                                <div class="row g-1 mt-2">
+                                    <div class="col-6">
+                                        <input type="text" name="dataforseo_login" class="form-control form-control-sm" placeholder="Login (Email)">
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="password" name="dataforseo_password" class="form-control form-control-sm" placeholder="Password (API Pass)">
+                                    </div>
+                                </div>
+                                <div class="small mt-1">Por defecto se usan las credenciales guardadas en Ajustes.</div>
+                            </details>
+                            <div id="dfsStrategyPanel" class="alert alert-light border mb-2">
+                                <div class="row g-2">
+                                    <div class="col-md-4">
+                                        <label class="fw-bold">DataForSEO detail:</label>
+                                        <select name="dataforseo_detail" class="form-select form-select-sm" id="dfsDetailSelect">
+                                            <option value="regular" selected>regular (recomendado)</option>
+                                            <option value="advanced">advanced</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="fw-bold">Execution mode:</label>
+                                        <select name="dataforseo_execution_mode" class="form-select form-select-sm" id="dfsModeSelect">
+                                            <option value="standard" selected>standard (recomendado)</option>
+                                            <option value="priority">priority</option>
+                                            <option value="live">live</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="fw-bold">Latencia esperada:</label>
+                                        <div class="small mt-2" id="dfsLatencyHint">
+                                            standard: más barato, más lento.
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="small text-muted mt-2">
+                                    Recomendación por defecto: <strong>standard + regular</strong> para minimizar coste.
+                                </div>
+                            </div>
+
+                            <!-- OPCIONES COOKIE -->
+                            <div id="optsCookie" style="display:none;" class="mb-2">
+                                <input type="text" name="cookie" class="form-control form-control-sm" placeholder="Cookie Google">
+                                <div class="small text-muted mt-1">Pega una cookie válida si usas modo nuclear.</div>
+                            </div>
+
+                            <div class="row g-2 mt-2">
+                                <div class="col">
+                                    <label>Top N:</label>
+                                    <input type="number" name="top_n" class="form-control form-control-sm" value="10" min="1" max="50">
+                                </div>
+                                <div class="col">
+                                    <label>TOS (s):</label>
+                                    <input type="number" name="tos" class="form-control form-control-sm" value="15" min="1">
+                                </div>
+                                <div class="col">
+                                    <label>Strict:</label>
+                                    <select name="strict" class="form-select form-select-sm">
+                                        <option value="3">3 (más estricto)</option>
+                                        <option value="2">2 (más laxo)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-check form-switch mt-2">
+                                <input class="form-check-input" type="checkbox" role="switch" id="serpDebugSwitch" name="serp_debug" value="1">
+                                <label class="form-check-label small" for="serpDebugSwitch">SERP debug (logs técnicos por keyword)</label>
+                            </div>
+                            <div class="card border-info mt-3">
+                                <div class="card-body py-2">
+                                    <div class="fw-bold mb-2">Estimador de coste (antes de ejecutar)</div>
+                                    <div id="dfsCostEstimator" class="small text-muted">
+                                        Calculando...
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- NUEVO: DOMINIO OBJETIVO -->
+                            <div class="mt-3">
+                                <label class="fw-bold">Dominio objetivo:</label>
+                                <input type="text" name="target_domain" class="form-control form-control-sm" placeholder="midominio.com (sin https)">
+                                <div class="small text-muted mt-1">
+                                    Se usará para marcar clusters <strong>OWNED</strong> (donde ya rankeas) vs <strong>OPPORTUNITY</strong>.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 mt-3 fw-bold" id="startBtn">INICIAR</button>
+                </form>
+            </div>
+
+            <div class="card p-3 mb-3" id="progressPanel" style="display:none;">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="progress flex-grow-1 me-3">
+                        <div id="progressBar" class="progress-bar progress-bar-striped progress-bar-animated" style="width: 0%"></div>
+                    </div>
+                    <span class="badge bg-secondary" id="progressPct">0%</span>
+                </div>
+                <div class="small text-muted mb-2" id="currentAction">Preparando...</div>
+                <div class="console" id="consoleBox"></div>
+            </div>
+
+            <div id="strategyHistoryPanel" class="card border-secondary mb-3" style="display:none;">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div>
+                        <strong>Historial de estrategia (esta sesión/navegador)</strong>
+                        <div class="small text-muted">Recupera análisis SERP y clusters anteriores sin volver a ejecutarlos.</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearStrategyHistory()">🧹 Vaciar historial</button>
+                </div>
+                <div class="card-body p-2" id="strategyHistoryList"></div>
+            </div>
+
+            <div id="resultsPanel" style="display:none;">
+                <div class="alert alert-info small d-none" id="costResultPanel"></div>
+                <div class="d-flex justify-content-between mb-3 flex-wrap gap-2">
+                    <button class="btn btn-secondary" onclick="location.reload()">⬅️ Nuevo</button>
+                    <div class="d-flex flex-wrap gap-2">
+                        <input type="text" id="clusterFilter" class="form-control form-control-sm" placeholder="Filtrar clusters por keyword...">
+                        <button class="btn btn-outline-primary btn-sm" id="analyzeAllBtn" onclick="analyzeAll()">📊 Analizar todos</button>
+                        <a href="/seo/download" class="btn btn-success fw-bold">💾 Excel</a>
+                    </div>
+                </div>
+                <div id="summaryStats" class="alert alert-secondary py-2 px-3 mb-3 small"></div>
+                <div id="clusterList"></div>
+            </div>
+        </div>
+
+        <!-- TAB LABORATORIO -->
+        <div class="tab-pane fade" id="lab">
+            <div class="alert alert-light border small mb-3">
+                <strong>Cómo funciona esta pestaña:</strong><br>
+                1) Pega las URLs de tus competidores.<br>
+                2) Analiza todos los competidores.
+            </div>
+            <div class="card shadow p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="text-primary mb-0">Analizador Masivo</h5>
+                    <span class="badge bg-secondary">On-page rápido</span>
+                </div>
+
+                <!-- Barra de herramientas -->
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="pasteFromClipboard()">
+                        📋 Pegar desde portapapeles
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="fillSampleUrls()">
+                        🧪 Cargar ejemplo
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-danger" onclick="clearLab()">
+                        🧹 Limpiar
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success" onclick="exportBulkLab()">
+                        ⬇️ Exportar CSV
+                    </button>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <label class="form-label mb-0 fw-semibold">URLs + HTML manual (opcional)</label>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addLabEntry()">➕ Añadir fila</button>
+                </div>
+                <div id="labEntries" class="d-flex flex-column gap-2 mb-2"></div>
+                <div class="small text-muted mb-3">
+                    Cada fila tiene 2 campos: URL y HTML completo opcional. Si pegas HTML, se analiza ese contenido sin scraping remoto.
+                </div>
+
+                <button class="btn btn-dark w-100 mb-3" id="bulkBtn" onclick="runBulk()">🕵️ Analizar</button>
+                <hr />
+                <h6 class="text-primary">Comparar URL vs competidores</h6>
+                <input id="targetUrl" class="form-control mb-2" placeholder="https://target.com/page" />
+                <textarea id="competitorUrls" class="form-control mb-2" rows="4" placeholder="https://competitor1.com/page&#10;https://competitor2.com/page"></textarea>
+                <button class="btn btn-outline-dark w-100 mb-3" id="compareBtn" onclick="runCompareSerp()">⚔️ Comparar SERP</button>
+                <button class="btn btn-primary w-100 mb-3" id="buildPromptBtn" onclick="generateOptimizationPrompt()">✨ Generar prompt de optimización</button>
+
+                    <div id="promptResultPanel" class="card border-primary mb-3 d-none">
+                        <div class="card-header d-flex justify-content-between align-items-center">
+                            <span class="fw-bold">Prompt generado</span>
+                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyOptimizationPrompt()">📋 Copiar</button>
+                        </div>
+                        <div class="card-body">
+                            <textarea id="optimizationPromptOutput" class="form-control" rows="12" readonly></textarea>
+                        </div>
+                    </div>
+
+                    <div id="bulkResults" class="mt-2 row"></div>
+                    <div id="compareResults" class="mt-3"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="bruto">
+            <div class="alert alert-light border small mb-3">
+                <strong>Cómo funciona esta pestaña:</strong><br>
+                1) Analiza URLs (igual que en Laboratorio).<br>
+                2) Se detectan automáticamente <strong>errores críticos/altos</strong> antes de abrir el HTML completo.<br>
+                3) Si hace falta, despliega y copia el HTML bruto para revisión profunda con IA/prompts.
+            </div>
+            <div class="card shadow p-4">
+                <div class="small text-muted mb-3">
+                    Esta vista reutiliza el último análisis masivo ejecutado en <strong>2. Laboratorio</strong>.
+                </div>
+                <div class="d-flex justify-content-end mb-2">
+                    <button type="button" class="btn btn-sm btn-outline-dark" onclick="copyCompactBriefAll()">🤖 Copiar brief IA (todo)</button>
+                </div>
+                <div id="rawResults" class="d-flex flex-column gap-3"></div>
+            </div>
+        </div>
+    </div>
+
+<script>
+let lastResults = [];
+let lastBulkResults = [];
+const STRATEGY_HISTORY_KEY = 'seoStrategyHistory';
+const STRATEGY_HISTORY_LIMIT = 12;
+
+const modeSel   = document.getElementById('modeSelect');
+const dfsDetailSel = document.getElementById('dfsDetailSelect');
+const dfsModeSel = document.getElementById('dfsModeSelect');
+const form      = document.getElementById('runForm');
+const startBtn  = document.getElementById('startBtn');
+const alertBox  = document.getElementById('statusAlert');
+
+modeSel.addEventListener('change', () => {
+    const val = modeSel.value;
+    const isApi = val === 'google_official' || val === 'serpapi';
+    document.getElementById('optsCSE').style.display = isApi ? 'block' : 'none';
+
+    // Hide CX for SerpApi
+    document.getElementById('cxContainer').style.visibility = val === 'serpapi' ? 'hidden' : 'visible';
+
+    document.getElementById('optsCookie').style.display = val === 'google_nuclear' ? 'block' : 'none';
+    document.getElementById('dfsStrategyPanel').style.display = val === 'dataforseo' ? 'block' : 'none';
+    renderCostEstimator();
+
+});
+
+// Cargar config desde localStorage
+window.addEventListener('load', () => {
+    const saved = localStorage.getItem('seoConfig');
+    if (saved) {
+        const data = JSON.parse(saved);
+        Object.entries(data).forEach(([k,v])=>{
+            const el = form.elements[k];
+            if (el) el.value = v;
+        });
+        // Forzar opciones según modo
+        modeSel.dispatchEvent(new Event('change'));
+    }
+    renderCostEstimator();
+    renderStrategyHistory();
+});
+
+function normalizeDepth(numResults){
+    const safe = Math.max(parseInt(numResults || 0, 10) || 1, 1);
+    return Math.max(10, Math.ceil(safe / 10) * 10);
+}
+
+function estimateDfsCost({numResults, detail, executionMode, queriesCount}) {
+    const depth = normalizeDepth(numResults);
+    const table = {
+        'standard:regular': 0.90,
+        'standard:advanced': 1.30,
+        'priority:regular': 1.15,
+        'priority:advanced': 1.60,
+        'live:regular': 1.45,
+        'live:advanced': 2.10
+    };
+    const key = `${executionMode}:${detail}`;
+    const unit = table[key] || 0.90;
+    const blocks = Math.max(1, Math.floor(depth / 10));
+    const perRun = +(unit * blocks).toFixed(4);
+    const total = +(perRun * Math.max(queriesCount || 1, 1)).toFixed(4);
+    return { depth, perRun, total };
+}
+
+function renderDfsLatencyHint(){
+    const hint = document.getElementById('dfsLatencyHint');
+    if (!hint) return;
+    const mode = dfsModeSel.value;
+    if (mode === 'live') {
+        hint.innerText = 'live: más rápido, más caro.';
+    } else if (mode === 'priority') {
+        hint.innerText = 'priority: equilibrio coste/latencia.';
+    } else {
+        hint.innerText = 'standard: más barato, más lento.';
+    }
+}
+
+function renderCostEstimator(){
+    const target = document.getElementById('dfsCostEstimator');
+    if (!target) return;
+    const provider = modeSel.value;
+    const topN = form.elements['top_n'].value;
+    const detail = dfsDetailSel.value || 'regular';
+    const executionMode = dfsModeSel.value || 'standard';
+    const queriesCount = form.elements['keywords'].value
+        .split('\n')
+        .map(x => x.trim())
+        .filter(Boolean).length || 1;
+
+    renderDfsLatencyHint();
+    if (provider !== 'dataforseo') {
+        target.innerHTML = 'Proveedor actual no es DataForSEO. El estimador de DataForSEO se desactiva.';
+        return;
+    }
+    const estimate = estimateDfsCost({ numResults: topN, detail, executionMode, queriesCount });
+    target.innerHTML = `
+        <div>Proveedor: <strong>DataForSEO</strong></div>
+        <div>detail: <strong>${detail}</strong> | mode: <strong>${executionMode}</strong></div>
+        <div>Top N: <strong>${topN}</strong> | depth efectivo: <strong>${estimate.depth}</strong></div>
+        <div>Coste estimado / ejecución: <strong>${estimate.perRun} credits</strong></div>
+        <div>Coste estimado total (${queriesCount} búsquedas): <strong>${estimate.total} credits</strong></div>
+    `;
+}
+
+dfsDetailSel.addEventListener('change', renderCostEstimator);
+dfsModeSel.addEventListener('change', renderCostEstimator);
+form.elements['top_n'].addEventListener('input', renderCostEstimator);
+form.elements['keywords'].addEventListener('input', renderCostEstimator);
+
+// Helper: mostrar alerta global
+function showAlert(msg) {
+    if (!alertBox) return;
+    alertBox.textContent = msg || '';
+    alertBox.classList.remove('d-none');
+}
+function hideAlert() {
+    if (!alertBox) return;
+    alertBox.classList.add('d-none');
+    alertBox.textContent = '';
+}
+
+// Guardar + validar + lanzar
+form.addEventListener('submit', e => {
+    e.preventDefault();
+    hideAlert();
+
+    const kws = form.elements['keywords'].value
+        .split('\n')
+        .map(x=>x.trim())
+        .filter(x=>x);
+
+    if (kws.length < 2) {
+        showAlert('Introduce al menos 2 keywords (una por línea).');
+        return;
+    }
+
+    // Guardar config (incluye target_domain)
+    const data = {};
+    Array.from(form.elements).forEach(el => {
+        if (el.name) data[el.name] = el.value;
+    });
+    localStorage.setItem('seoConfig', JSON.stringify(data));
+
+    // Evitar dobles envíos
+    startBtn.disabled = true;
+    startBtn.innerText = 'Procesando...';
+
+    document.getElementById('configPanel').style.display='none';
+    document.getElementById('progressPanel').style.display='block';
+
+    fetch('/seo/start', {method:'POST', body:new FormData(e.target)})
+        .then(r=>r.json())
+        .then(d=>{
+            if(d.status==='ok') {
+                poll();
+            } else if (d.status === 'busy') {
+                showAlert('Ya hay un proceso en marcha. Espera a que termine antes de lanzar otro.');
+            } else {
+                showAlert(d.message || 'Error inesperado al iniciar el proceso.');
+            }
+        })
+        .catch(()=>{
+            showAlert('No se ha podido conectar con el servidor.');
+        });
+});
+
+function poll(){
+    const i = setInterval(()=>{
+        fetch('/seo/status?diagnostics=1')
+            .then(r=>r.json())
+            .then(d=>{
+                document.getElementById('progressBar').style.width = d.progress+'%';
+                document.getElementById('progressPct').innerText   = d.progress+'%';
+                document.getElementById('currentAction').innerText = d.current_action || '';
+
+                // Colorear logs + timestamp
+                const now = new Date();
+                const ts  = now.toTimeString().split(' ')[0];
+                const logsHtml = (d.logs || []).map(l => {
+                    let cls = 'text-success';
+                    if (l.includes('⛔')) cls = 'text-danger';
+                    else if (l.includes('⚠️')) cls = 'text-warning';
+                    return `<div class="${cls}">[${ts}] ${l}</div>`;
+                }).join('');
+                const consoleBox = document.getElementById('consoleBox');
+                consoleBox.innerHTML = logsHtml;
+                consoleBox.scrollTop = consoleBox.scrollHeight;
+
+                // Si el backend devuelve d.error, lo mostramos
+                if (d.error) {
+                    showAlert('Error en el proceso: ' + d.error);
+                }
+
+                if(!d.active){ 
+                    clearInterval(i); 
+                    renderCostResult(d.diagnostics || {});
+                    render(d.results || []); 
+                    document.getElementById('progressPanel').style.display='none'; 
+                    document.getElementById('resultsPanel').style.display='block';
+                    renderStrategyHistory(); 
+                }
+            })
+            .catch(()=>{
+                showAlert('Error consultando el estado del proceso.');
+                clearInterval(i);
+            });
+    },1000);
+}
+
+function renderCostResult(diagnostics){
+    const panel = document.getElementById('costResultPanel');
+    if (!panel) return;
+    const sessionDiag = (diagnostics && diagnostics.session) || {};
+    if (!sessionDiag.last_execution_mode && !sessionDiag.last_detail) {
+        panel.classList.add('d-none');
+        panel.innerHTML = '';
+        return;
+    }
+    panel.classList.remove('d-none');
+    panel.innerHTML = `
+        <strong>Coste real de ejecución:</strong>
+        <span class="ms-2">actual: <strong>${(sessionDiag.actual_cost_total || 0).toFixed(4)} credits</strong></span>
+        <span class="ms-2">estimado: <strong>${(sessionDiag.estimated_cost_total || 0).toFixed(4)} credits</strong></span>
+        <span class="ms-2">modo usado: <strong>${sessionDiag.last_execution_mode || 'n/a'}</strong></span>
+        <span class="ms-2">detail usado: <strong>${sessionDiag.last_detail || 'n/a'}</strong></span>
+    `;
+}
+
+function render(list, options = {}){
+    lastResults = list || [];
+    updateSummary(lastResults);
+    paintClusters(lastResults);
+    setupFilter();
+    if (!options.skipHistory && lastResults.length) {
+        saveStrategyHistorySnapshot(lastResults);
+    }
+}
+
+
+function getStrategyHistory(){
+    const raw = localStorage.getItem(STRATEGY_HISTORY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+}
+
+function setStrategyHistory(items){
+    localStorage.setItem(STRATEGY_HISTORY_KEY, JSON.stringify(items.slice(0, STRATEGY_HISTORY_LIMIT)));
+}
+
+function getCurrentStrategyConfigSummary(){
+    const keywords = (form.elements['keywords']?.value || '')
+        .split('\n')
+        .map(x => x.trim())
+        .filter(Boolean);
+    return {
+        keywords,
+        gl: form.elements['gl']?.value || '',
+        hl: form.elements['hl']?.value || '',
+        mode: form.elements['mode']?.value || '',
+        top_n: form.elements['top_n']?.value || '',
+        strict: form.elements['strict']?.value || '',
+        target_domain: form.elements['target_domain']?.value || ''
+    };
+}
+
+function saveStrategyHistorySnapshot(results){
+    if (!Array.isArray(results) || !results.length) return;
+    const config = getCurrentStrategyConfigSummary();
+    const firstParents = results.slice(0, 3).map(x => x.parent).filter(Boolean);
+    const snapshot = {
+        id: `strategy-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+        config,
+        results,
+        summary: {
+            clusters: results.length,
+            keywords: results.reduce((acc, x) => acc + 1 + ((x.children || []).length), 0),
+            analyzed: results.filter(x => x.analyzed).length,
+            sample: firstParents.join(', ')
+        }
+    };
+    const history = getStrategyHistory()
+        .filter(item => JSON.stringify(item.results || []) !== JSON.stringify(results));
+    setStrategyHistory([snapshot, ...history]);
+    renderStrategyHistory();
+}
+
+function escapeHtml(value){
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+function renderStrategyHistory(){
+    const panel = document.getElementById('strategyHistoryPanel');
+    const list = document.getElementById('strategyHistoryList');
+    if (!panel || !list) return;
+    const history = getStrategyHistory();
+    if (!history.length) {
+        panel.style.display = 'none';
+        list.innerHTML = '';
+        return;
+    }
+    panel.style.display = 'block';
+    list.innerHTML = history.map((item, index) => {
+        const date = new Date(item.createdAt).toLocaleString('es-ES');
+        const cfg = item.config || {};
+        const summary = item.summary || {};
+        return `
+            <div class="border rounded p-2 mb-2">
+                <div class="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                    <div class="small">
+                        <div><strong>${escapeHtml(date)}</strong> · ${summary.clusters || 0} clusters · ${summary.keywords || 0} keywords · ${summary.analyzed || 0} analizados</div>
+                        <div class="text-muted">${escapeHtml(cfg.mode || 'motor n/a')} · ${escapeHtml(cfg.gl || '')}/${escapeHtml(cfg.hl || '')} · Top ${escapeHtml(cfg.top_n || '')} · Strict ${escapeHtml(cfg.strict || '')} · ${escapeHtml(cfg.target_domain || 'sin dominio')}</div>
+                        <div class="text-muted">${escapeHtml(summary.sample || 'Sin muestra')}</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="restoreStrategyHistory(${index})">Restaurar</button>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+function restoreStrategyHistory(index){
+    const item = getStrategyHistory()[index];
+    if (!item || !Array.isArray(item.results)) return;
+    render(item.results, { skipHistory: true });
+    document.getElementById('configPanel').style.display = 'none';
+    document.getElementById('progressPanel').style.display = 'none';
+    document.getElementById('resultsPanel').style.display = 'block';
+    renderStrategyHistory();
+}
+
+function clearStrategyHistory(){
+    localStorage.removeItem(STRATEGY_HISTORY_KEY);
+    renderStrategyHistory();
+}
+
+function setupFilter(){
+    const filterInput = document.getElementById('clusterFilter');
+    if (!filterInput) return;
+    filterInput.oninput = e => {
+        const q = e.target.value.toLowerCase();
+        const filtered = lastResults.filter(x => {
+            const parentMatch = (x.parent || '').toLowerCase().includes(q);
+            const childMatch = (x.children || []).some(ch => ch.toLowerCase().includes(q));
+            return parentMatch || childMatch;
+        });
+        updateSummary(filtered);
+        paintClusters(filtered);
+    };
+}
+
+function updateSummary(list){
+    const summary = document.getElementById('summaryStats');
+    const totalClusters = list.length;
+    let totalKeywords = 0;
+    let owned = 0;
+    let opp   = 0;
+
+    list.forEach(x => {
+        totalKeywords += 1 + ((x.children || []).length);
+        if (x.coverage === 'OWNED') owned++;
+        else if (x.coverage === 'OPPORTUNITY') opp++;
+    });
+
+    summary.innerText = `Clusters: ${totalClusters} | Keywords totales: ${totalKeywords} | OWNED: ${owned} | Oportunidad: ${opp}`;
+}
+
+function paintClusters(list){
+    const c = document.getElementById('clusterList'); 
+    c.innerHTML = '';
+    list.forEach(x=>{
+        const an = x.analyzed;
+        const children = x.children || [];
+        const urlsCount = (x.serp_dump || []).length;
+
+        const coverage = x.coverage || '-';
+        const ownCount = x.own_count || 0;
+        const intent   = x.intent   || '-';
+
+        let covClass = 'bg-secondary';
+        if (coverage === 'OWNED') covClass = 'bg-success';
+        else if (coverage === 'OPPORTUNITY') covClass = 'bg-warning text-dark';
+
+        let uL = '<ul class="list-group list-group-flush small">';
+        if(x.serp_dump) {
+            x.serp_dump.slice(0,10).forEach(u=>{
+                uL += `<li class="list-group-item py-1 text-truncate">
+                    <span class="badge bg-secondary me-2">${u.rank}</span>
+                    <a href="${u.url}" target="_blank" rel="noopener noreferrer">${u.title||u.url}</a>
+                </li>`;
+            });
+        }
+        uL+='</ul>';
+
+        const info = an 
+            ? `<div class="bg-white p-3 mt-2 border rounded">
+                    <div class="row">
+                        <div class="col">📝 ${x.avg_words}w</div>
+                        <div class="col">🖼️ ${x.avg_imgs}i</div>
+                    </div>
+                    <div class="mt-2 small">🔑 ${x.entities}</div>
+                    <div class="mt-2 small">🧠 TF-IDF: ${(x.semantic_tfidf_terms || []).join(', ') || '—'}</div>
+                    <div class="structure-box mt-2">${x.top_structure}</div>
+                    <button class="btn btn-outline-secondary btn-sm mt-2" onclick="copyStructure('${x.id}')">📋 Copiar estructura</button>
+               </div>` 
+            : '<div class="mt-2 small text-muted">Aún no analizado. Pulsa 👁️ para analizar este cluster.</div>';
+
+        const childrenBadges = children.slice(0,10)
+            .map(ch => `<span class="badge bg-light text-dark me-1 mb-1">${ch}</span>`)
+            .join('');
+        const more = children.length > 10 ? ` <span class="small text-muted">+${(children.length - 10)} más</span>` : '';
+        const childrenHtml = childrenBadges 
+            ? `<div class="mt-2 small">${childrenBadges}${more}</div>` 
+            : '';
+
+        c.innerHTML += `
+        <div class="card shadow-sm mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h5 class="fw-bold text-primary mb-1">${x.id} | ${x.parent}</h5>
+                        <div class="small text-muted mb-1">
+                            <span class="badge bg-info text-dark me-1">Variaciones: ${children.length}</span>
+                            <span class="badge bg-secondary me-1">URLs: ${urlsCount}</span>
+                            <span class="badge ${covClass} me-1">Cobertura: ${coverage}</span>
+                            <span class="badge bg-dark me-1">Propias: ${ownCount}</span>
+                            <span class="badge bg-primary me-1">Intención: ${intent}</span>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#u-${x.id}">URLs</button>
+                        <button onclick="analyzeClust('${x.id}')" class="btn btn-sm ${an?'btn-success':'btn-primary'}" id="btn-${x.id}">
+                            ${an ? '✅' : '👁️'}
+                        </button>
+                    </div>
+                </div>
+                ${childrenHtml}
+                <div class="collapse mt-2" id="u-${x.id}">${uL}</div>
+                <div id="cnt-${x.id}">${info}</div>
+            </div>
+        </div>`;
+    });
+}
+
+// Versión interna reutilizable que devuelve una Promise
+function analyzeClustInternal(id, updateButtonUI){
+    const btn = document.getElementById(`btn-${id}`);
+    if (updateButtonUI && btn) {
+        btn.innerText='⏳';
+        btn.disabled = true;
+    }
+
+    return fetch('/seo/analyze_cluster', {
+        method:'POST', 
+        headers:{'Content-Type':'application/json'}, 
+        body:JSON.stringify({id:id})
+    })
+    .then(r=>r.json())
+    .then(d=>{ 
+        if(d.status==='ok'){
+            const x = d.data;
+            // Actualizar el objeto en lastResults
+            lastResults = lastResults.map(c => c.id === x.id ? x : c);
+
+            // Actualizar solo el bloque de info
+            const cnt = document.getElementById(`cnt-${x.id}`);
+            if (cnt) {
+                cnt.innerHTML = `
+                <div class="bg-white p-3 mt-2 border rounded">
+                    <div class="row">
+                        <div class="col">📝 ${x.avg_words}w</div>
+                        <div class="col">🖼️ ${x.avg_imgs}i</div>
+                    </div>
+                    <div class="mt-2 small">🔑 ${x.entities}</div>
+                    <div class="mt-2 small">🧠 TF-IDF: ${(x.semantic_tfidf_terms || []).join(', ') || '—'}</div>
+                    <div class="structure-box mt-2">${x.top_structure}</div>
+                    <button class="btn btn-outline-secondary btn-sm mt-2" onclick="copyStructure('${x.id}')">📋 Copiar estructura</button>
+                </div>`;
+            }
+
+            if (btn && updateButtonUI) {
+                btn.classList.remove('btn-primary');
+                btn.classList.add('btn-success');
+                btn.innerText = '✅';
+            }
+            saveStrategyHistorySnapshot(lastResults);
+        }
+    })
+    .catch(()=>{
+        showAlert('Error analizando el cluster ' + id);
+    })
+    .finally(()=>{
+        if (btn && updateButtonUI) {
+            btn.disabled = false;
+        }
+    });
+}
+
+// Mantener firma anterior para el botón de la tarjeta
+function analyzeClust(id){
+    analyzeClustInternal(id, true);
+}
+
+// Analizar todos los clusters no analizados, en serie
+async function analyzeAll(){
+    if (!lastResults.length) return;
+    hideAlert();
+
+    const btn = document.getElementById('analyzeAllBtn');
+    if (!btn) return;
+
+    const pendingIds = lastResults.filter(x => !x.analyzed).map(x => x.id);
+    if (!pendingIds.length) {
+        showAlert('Todos los clusters ya están analizados.');
+        return;
+    }
+
+    btn.disabled = true;
+    btn.innerText = 'Analizando...';
+
+    for (const id of pendingIds) {
+        await analyzeClustInternal(id, false);
+    }
+
+    // Repintar UI por si acaso
+    updateSummary(lastResults);
+    paintClusters(lastResults);
+
+    btn.disabled = false;
+    btn.innerText = '📊 Analizar todos';
+    saveStrategyHistorySnapshot(lastResults);
+}
+
+// Copiar estructura de un cluster al portapapeles
+function copyStructure(id){
+    const el = document.querySelector(`#cnt-${id} .structure-box`);
+    if (!el) return;
+    const text = el.innerText || el.textContent || '';
+    if (!navigator.clipboard) {
+        alert('Portapapeles no disponible en este navegador.');
+        return;
+    }
+    navigator.clipboard.writeText(text)
+        .then(()=> alert('Estructura copiada al portapapeles.'))
+        .catch(()=> alert('No se pudo copiar la estructura.'));
+}
+
+function runBulk(){
+    hideAlert();
+    const entryRows = Array.from(document.querySelectorAll('.lab-entry-row'));
+    const parsedRows = entryRows.map((row) => ({
+        url: (row.querySelector('.lab-entry-url')?.value || '').trim(),
+        html: (row.querySelector('.lab-entry-html')?.value || '').trim()
+    })).filter(item => item.url);
+
+    if (!parsedRows.length) {
+        showAlert('Introduce al menos una URL en el laboratorio.');
+        return;
+    }
+
+    const urls = [];
+    let manualHtmlMap = {};
+    parsedRows.forEach(({url, html}) => {
+        if (!urls.includes(url)) {
+            urls.push(url);
+        }
+        if (html) {
+            manualHtmlMap[url] = html;
+        }
+    });
+
+    const resDiv  = document.getElementById('bulkResults'); 
+    const bulkBtn = document.getElementById('bulkBtn');
+
+    bulkBtn.disabled = true;
+    bulkBtn.innerText = 'Analizando...';
+    resDiv.innerHTML = '<div class="text-center small">Cargando...</div>';
+
+    fetch('/seo/analyze_bulk', {
+        method:'POST', 
+        headers:{'Content-Type':'application/json'}, 
+        body:JSON.stringify({urls:urls, manual_html_map: manualHtmlMap})
+    })
+    .then(r=>r.json())
+    .then(d=>{
+        lastBulkResults = d.data || [];
+        renderRawResults();
+        resDiv.innerHTML = lastBulkResults.map(i=>{
+            const headings = (i.headings || []).slice(0, 10).map(h => `
+                <div class="small mb-1">
+                    <span class="badge bg-light text-dark me-1">${h.tag}</span>
+                    ${h.text}
+                </div>
+            `).join('') || '<div class="small text-muted">Sin encabezados (H1–H3) detectados.</div>';
+
+            const entities = (i.entities || []).slice(0, 15).join(', ') || '—';
+            const schema = i.schema || {};
+            const schemaTypes = (schema.types || []).slice(0, 10).join(', ') || '—';
+            const schemaTotal = schema.total_blocks || 0;
+            const schemaJsonLd = schema.json_ld_count || 0;
+            const schemaMicrodata = schema.microdata_count || 0;
+
+            return `
+            <div class="col-md-6 mb-3">
+                <div class="card h-100">
+                    <div class="card-header small text-truncate bg-dark text-white" title="${i.url}">
+                        ${i.url}
+                    </div>
+                    <div class="card-body p-2">
+                        <div class="small mb-1">
+                            <strong>Title:</strong> ${i.title || '—'}
+                        </div>
+                        <div class="small mb-2">
+                            <strong>H1:</strong> ${i.h1 || '—'}
+                        </div>
+                        <div class="d-flex justify-content-center fw-bold mb-2 small">
+                            <span class="me-3">W: ${i.words}</span>
+                            <span>Img: ${i.imgs}</span>
+                        </div>
+                        <div class="row g-2">
+                            <div class="col-6">
+                                <div class="small fw-bold mb-1">Headings (H1–H3)</div>
+                                <div class="structure-box" style="height:140px;">${headings}</div>
+                            </div>
+                            <div class="col-6">
+                                <div class="small fw-bold mb-1">Estructura texto</div>
+                                <div class="structure-box" style="height:140px;">${i.structure}</div>
+                            </div>
+                        </div>
+                        <div class="small mt-2">
+                            <strong>Entidades:</strong> ${entities}
+                        </div>
+                        <div class="small mt-1">
+                            <strong>Schema:</strong> ${schemaTotal} bloques (JSON-LD: ${schemaJsonLd}, Microdata: ${schemaMicrodata})
+                        </div>
+                        <div class="small mt-1">
+                            <strong>Tipos Schema:</strong> ${schemaTypes}
+                        </div>
+                    </div>
+                </div>
+            </div>`;
+        }).join('');
+    })
+    .catch(()=>{
+        showAlert('Error analizando las URLs del laboratorio.');
+    })
+    .finally(()=>{
+        bulkBtn.disabled = false;
+        bulkBtn.innerText = '🕵️ Analizar';
+    });
+}
+
+function renderRawResults() {
+    const rawDiv = document.getElementById('rawResults');
+    if (!rawDiv) return;
+    if (!lastBulkResults || lastBulkResults.length === 0) {
+        rawDiv.innerHTML = '<div class="alert alert-warning small mb-0">No hay resultados todavía. Ejecuta "🕵️ Analizar" en la pestaña 2. Laboratorio.</div>';
+        return;
+    }
+    rawDiv.innerHTML = lastBulkResults.map((i, idx) => {
+        const safeUrl = i.url || 'URL sin identificar';
+        const html = i.raw_html || '';
+        const diagnostics = buildRawHtmlDiagnostics(i);
+        const criticalBadges = diagnostics.critical
+            .map(item => `<span class="badge text-bg-danger me-1 mb-1">${item}</span>`)
+            .join('');
+        const highBadges = diagnostics.high
+            .map(item => `<span class="badge text-bg-warning text-dark me-1 mb-1">${item}</span>`)
+            .join('');
+        const mediumBadges = diagnostics.medium
+            .map(item => `<span class="badge text-bg-secondary me-1 mb-1">${item}</span>`)
+            .join('');
+        const riskClass = diagnostics.critical.length > 0
+            ? 'border-danger'
+            : diagnostics.high.length > 0
+                ? 'border-warning'
+                : 'border-success';
+        const riskLabel = diagnostics.critical.length > 0
+            ? 'Crítico'
+            : diagnostics.high.length > 0
+                ? 'Alto'
+                : 'Bajo';
+
+        return `
+            <div class="card ${riskClass}">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="small text-truncate me-2" title="${safeUrl}">${safeUrl}</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="badge ${diagnostics.critical.length ? 'text-bg-danger' : diagnostics.high.length ? 'text-bg-warning text-dark' : 'text-bg-success'}">
+                            Riesgo: ${riskLabel}
+                        </span>
+                        <button type="button" class="btn btn-sm btn-outline-dark" onclick="copyCompactBrief(${idx})">🤖 Brief IA</button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyRawHtml(${idx})">📋 Copiar HTML</button>
+                    </div>
+                </div>
+                <div class="card-body p-2">
+                    <div class="small mb-2">
+                        <strong>Resumen técnico:</strong>
+                        <span class="ms-1">Críticos: <strong>${diagnostics.critical.length}</strong></span>
+                        <span class="ms-2">Altos: <strong>${diagnostics.high.length}</strong></span>
+                        <span class="ms-2">Medios: <strong>${diagnostics.medium.length}</strong></span>
+                    </div>
+                    <div class="mb-2">${criticalBadges || '<span class="badge text-bg-success me-1 mb-1">Sin críticos detectados</span>'}</div>
+                    <div class="mb-2">${highBadges || '<span class="badge text-bg-light border text-dark me-1 mb-1">Sin altos detectados</span>'}</div>
+                    <div class="mb-2">${mediumBadges || ''}</div>
+                    <details>
+                        <summary class="small fw-semibold">Ver HTML bruto completo</summary>
+                        <textarea class="form-control font-monospace mt-2" rows="14" readonly>${html.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</textarea>
+                    </details>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function buildRawHtmlDiagnostics(item) {
+    const html = String(item?.raw_html || '');
+    const normalized = html.toLowerCase();
+    const title = String(item?.title || '').trim();
+    const h1 = String(item?.h1 || '').trim();
+    const words = Number(item?.words || 0);
+    const imgs = Number(item?.imgs || 0);
+    const headings = Array.isArray(item?.headings) ? item.headings : [];
+    const h2Count = headings.filter(h => String(h?.tag || '').toLowerCase() === 'h2').length;
+    const canonicalMatch = normalized.match(/<link[^>]+rel=["']canonical["'][^>]*>/i);
+    const robotsNoindex = /<meta[^>]+name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(normalized);
+    const hasLang = /<html[^>]+lang=/.test(normalized);
+
+    const critical = [];
+    const high = [];
+    const medium = [];
+
+    if (!title) critical.push('Sin <title>');
+    if (!h1) critical.push('Sin H1');
+    if (robotsNoindex) critical.push('Meta robots con noindex');
+
+    if (words < 250) high.push(`Contenido escaso (${words} palabras)`);
+    if (!canonicalMatch) high.push('Sin canonical');
+    if (!hasLang) high.push('Sin atributo lang en <html>');
+    if (h2Count === 0) high.push('Sin H2');
+
+    if (imgs > 0 && normalized.includes('<img') && !normalized.includes('alt=')) medium.push('Imágenes sin ALT detectado');
+    if (normalized.length > 200000) medium.push('HTML muy pesado (>200KB)');
+
+    return { critical, high, medium };
+}
+
+function copyRawHtml(index) {
+    const item = (lastBulkResults || [])[index];
+    if (!item || !item.raw_html) {
+        showAlert('No hay HTML bruto disponible para esta URL.');
+        return;
+    }
+    if (!navigator.clipboard) {
+        showAlert('Portapapeles no disponible en este navegador.');
+        return;
+    }
+    navigator.clipboard.writeText(item.raw_html)
+        .then(() => showAlert('HTML bruto copiado al portapapeles.'))
+        .catch(() => showAlert('No se pudo copiar el HTML bruto.'));
+}
+
+function buildCompactBrief(item) {
+    const diagnostics = buildRawHtmlDiagnostics(item);
+    const headings = Array.isArray(item?.headings) ? item.headings : [];
+    const h2 = headings.filter(h => String(h?.tag || '').toLowerCase() === 'h2').map(h => (h?.text || '').trim()).filter(Boolean).slice(0, 8);
+    const h3 = headings.filter(h => String(h?.tag || '').toLowerCase() === 'h3').map(h => (h?.text || '').trim()).filter(Boolean).slice(0, 8);
+    const headingParagraphContext = extractHeadingParagraphContext(item?.raw_html || '', 10);
+    const entities = Array.isArray(item?.entities) ? item.entities.slice(0, 15) : [];
+    const schema = item?.schema || {};
+
+    return {
+        url: item?.url || '',
+        risk: diagnostics.critical.length ? 'critical' : diagnostics.high.length ? 'high' : 'low',
+        issues: {
+            critical: diagnostics.critical,
+            high: diagnostics.high,
+            medium: diagnostics.medium
+        },
+        onpage: {
+            title: item?.title || '',
+            h1: item?.h1 || '',
+            words: Number(item?.words || 0),
+            images: Number(item?.imgs || 0),
+            h2,
+            h3
+        },
+        semantica: {
+            entities,
+            structure: item?.structure || '',
+            heading_paragraph_context: headingParagraphContext
+        },
+        schema: {
+            total_blocks: schema?.total_blocks || 0,
+            json_ld_count: schema?.json_ld_count || 0,
+            microdata_count: schema?.microdata_count || 0,
+            types: Array.isArray(schema?.types) ? schema.types.slice(0, 10) : []
+        },
+        prompt_instructions: [
+            'Prioriza primero issues critical y high.',
+            'Propón fixes concretos (qué cambiar y ejemplo).',
+            'No repitas HTML; responde en checklist accionable.',
+            'Ordena por impacto SEO y esfuerzo.'
+        ]
+    };
+}
+
+function extractHeadingParagraphContext(rawHtml, limit = 10) {
+    const html = String(rawHtml || '');
+    if (!html) return [];
+
+    // Extrae: heading (h1-h3) + primer párrafo posterior antes del siguiente heading h1-h3.
+    const regex = /<(h[1-3])[^>]*>([\s\S]*?)<\/\1>([\s\S]*?)(?=<(?:h[1-3])[^>]*>|$)/gi;
+    const stripTags = (value) => String(value || '')
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    const results = [];
+    let match;
+    while ((match = regex.exec(html)) && results.length < limit) {
+        const tag = (match[1] || '').toLowerCase();
+        const headingText = stripTags(match[2]);
+        const sectionHtml = match[3] || '';
+        if (!headingText) continue;
+
+        const paragraphMatch = sectionHtml.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+        const paragraphText = paragraphMatch ? stripTags(paragraphMatch[1]) : '';
+
+        results.push({
+            heading_tag: tag,
+            heading: headingText,
+            first_paragraph: paragraphText || ''
+        });
+    }
+    return results;
+}
+
+function copyCompactBrief(index) {
+    const item = (lastBulkResults || [])[index];
+    if (!item) {
+        showAlert('No hay datos para generar brief IA.');
+        return;
+    }
+    const compact = buildCompactBrief(item);
+    if (!navigator.clipboard) {
+        showAlert('Portapapeles no disponible en este navegador.');
+        return;
+    }
+    navigator.clipboard.writeText(JSON.stringify(compact, null, 2))
+        .then(() => showAlert('Brief IA compacto copiado (sin HTML bruto).'))
+        .catch(() => showAlert('No se pudo copiar el brief IA.'));
+}
+
+function copyCompactBriefAll() {
+    if (!lastBulkResults || lastBulkResults.length === 0) {
+        showAlert('No hay resultados para generar brief IA.');
+        return;
+    }
+    const payload = {
+        created_at: new Date().toISOString(),
+        urls: lastBulkResults.map(buildCompactBrief)
+    };
+    if (!navigator.clipboard) {
+        showAlert('Portapapeles no disponible en este navegador.');
+        return;
+    }
+    navigator.clipboard.writeText(JSON.stringify(payload, null, 2))
+        .then(() => showAlert('Brief IA global copiado (sin HTML bruto).'))
+        .catch(() => showAlert('No se pudo copiar el brief IA global.'));
+}
+
+function runCompareSerp(){
+    const targetUrl = (document.getElementById('targetUrl').value || '').trim();
+    const competitorUrls = (document.getElementById('competitorUrls').value || '').split('\n').map(x=>x.trim()).filter(Boolean);
+    if (!targetUrl || competitorUrls.length === 0) {
+        showAlert('Completa URL objetivo y al menos un competidor.');
+        return;
+    }
+    const compareBtn = document.getElementById('compareBtn');
+    const div = document.getElementById('compareResults');
+    compareBtn.disabled = true;
+    div.innerHTML = '<div class="small text-muted">Comparando...</div>';
+    fetch('/seo/compare_serp', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({target_url: targetUrl, competitor_urls: competitorUrls})})
+        .then(r=>r.json())
+        .then(d=>{
+            if (d.status !== 'ok') throw new Error('compare error');
+            const t = d.target || {};
+            const summary = d.serp_summary || {};
+            const gaps = d.gaps || {};
+            const highCount = (d.recommendations || []).filter(x => ['high', 'critical'].includes((x.severity || '').toLowerCase())).length;
+            div.innerHTML = `<div class="card"><div class="card-body small">
+                <h6>Resumen ejecutivo</h6>
+                <div><strong>SEO score target:</strong> ${t.seo_score || 0}</div>
+                <div><strong>Intención principal:</strong> ${(t.intent || {}).primary_intent || '—'}</div>
+                <div><strong>Tipo de página:</strong> ${((t.page_classification || {}).page_type) || '—'}</div>
+                <div><strong>Gaps High/Critical:</strong> ${highCount}</div>
+                <hr/>
+                <h6>Target vs media competidores</h6>
+                <div>Words: ${t.words || 0} vs ${summary.avg_words || 0}</div>
+                <div>Images: ${t.imgs || 0} vs ${summary.avg_images || 0}</div>
+                <div>H2 promedio competidores: ${summary.avg_h2 || 0}</div>
+                <div>H3 promedio competidores: ${summary.avg_h3 || 0}</div>
+                <div class="mt-2"><strong>Gaps por bloques:</strong> ${(gaps.blocks || []).length}</div>
+            </div></div>`;
+        })
+        .catch(()=>{ div.innerHTML = '<div class="alert alert-warning small">No se pudo comparar SERP.</div>';})
+        .finally(()=>{ compareBtn.disabled = false; });
+}
+
+function buildPromptPayloadFromBulk(targetUrl, competitorUrls){
+    const byUrl = new Map((lastBulkResults || []).map(item => [String(item.url || '').trim(), item]));
+    const target = byUrl.get(targetUrl);
+    if (!target) {
+        throw new Error('La URL objetivo no está en resultados de Analizador Masivo. Ejecuta "🕵️ Analizar" con target y competidores.');
+    }
+    const competitors = competitorUrls
+        .map(u => byUrl.get(u))
+        .filter(Boolean);
+    if (!competitors.length) {
+        throw new Error('No se encontraron competidores en resultados del Analizador Masivo.');
+    }
+    return { target, competitors };
+}
+
+function renderOptimizationPrompt(promptText){
+    const panel = document.getElementById('promptResultPanel');
+    const textarea = document.getElementById('optimizationPromptOutput');
+    textarea.value = promptText || '';
+    panel.classList.remove('d-none');
+}
+
+function copyOptimizationPrompt(){
+    const textarea = document.getElementById('optimizationPromptOutput');
+    if (!textarea || !textarea.value) {
+        showAlert('No hay prompt generado para copiar.');
+        return;
+    }
+    if (!navigator.clipboard) {
+        showAlert('Portapapeles no disponible en este navegador.');
+        return;
+    }
+    navigator.clipboard.writeText(textarea.value)
+        .then(() => showAlert('Prompt copiado al portapapeles.'))
+        .catch(() => showAlert('No se pudo copiar el prompt.'));
+}
+
+function generateOptimizationPrompt(){
+    hideAlert();
+    const targetUrl = (document.getElementById('targetUrl').value || '').trim();
+    const competitorUrls = (document.getElementById('competitorUrls').value || '')
+        .split('\n')
+        .map(x => x.trim())
+        .filter(Boolean);
+
+    if (!targetUrl || competitorUrls.length === 0) {
+        showAlert('Completa URL objetivo y al menos un competidor para generar el prompt.');
+        return;
+    }
+
+    let payload;
+    try {
+        payload = buildPromptPayloadFromBulk(targetUrl, competitorUrls);
+    } catch (err) {
+        showAlert(err.message || 'No se pudo preparar el payload para el prompt.');
+        return;
+    }
+
+    const btn = document.getElementById('buildPromptBtn');
+    btn.disabled = true;
+    const originalText = btn.innerText;
+    btn.innerText = 'Generando...';
+
+    fetch('/seo/build_optimization_prompt', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(payload)
+    })
+    .then(r => r.json())
+    .then(d => {
+        if (d.status !== 'ok' || !d.prompt) {
+            throw new Error(d.message || 'No se pudo generar el prompt.');
+        }
+        renderOptimizationPrompt(d.prompt);
+    })
+    .catch(err => {
+        showAlert(err.message || 'Error al generar el prompt de optimización.');
+    })
+    .finally(() => {
+        btn.disabled = false;
+        btn.innerText = originalText;
+    });
+}
+
+// --- Helpers del laboratorio ---
+
+function exportBulkLab() {
+    if (!lastBulkResults || lastBulkResults.length === 0) {
+        showAlert('No hay datos para exportar. Analiza algunas URLs primero.');
+        return;
+    }
+
+    const headers = ["URL", "Title", "H1", "Words", "Images", "Headings (H1-H3)", "Entities", "Schema Total", "Schema JSON-LD", "Schema Microdata", "Schema Types", "page_type", "primary_intent", "seo_score", "content_score", "structure_score", "semantic_score", "schema_score", "conversion_score", "technical_score", "local_score", "meta_description", "canonical", "meta_robots", "cta_detected", "price_detected", "faq_detected", "reviews_detected", "contact_detected", "location_detected", "images_without_alt", "alt_coverage_percent", "issues_count", "high_priority_issues", "full_text"];
+    const rows = [];
+    rows.push(headers.map(h => `"${h}"`).join(','));
+
+    lastBulkResults.forEach(i => {
+        const url = (i.url || '').replace(/"/g, '""');
+        const title = (i.title || '').replace(/"/g, '""');
+        const h1 = (i.h1 || '').replace(/"/g, '""');
+        const words = i.words || 0;
+        const imgs = i.imgs || 0;
+
+        const headingsText = (i.headings || []).map(h => `${h.tag}: ${h.text}`).join('\n').replace(/"/g, '""');
+        const entitiesText = (i.entities || []).join(', ').replace(/"/g, '""');
+        const schema = i.schema || {};
+        const schemaTotal = schema.total_blocks || 0;
+        const schemaJsonLd = schema.json_ld_count || 0;
+        const schemaMicrodata = schema.microdata_count || 0;
+        const schemaTypes = (schema.types || []).join(', ').replace(/"/g, '""');
+        const technical = i.technical || {};
+        const blocks = i.blocks || {};
+        const issues = i.issues || [];
+
+        const row = [
+            `"${url}"`,
+            `"${title}"`,
+            `"${h1}"`,
+            words,
+            imgs,
+            `"${headingsText}"`,
+            `"${entitiesText}"`,
+            schemaTotal,
+            schemaJsonLd,
+            schemaMicrodata,
+            `"${schemaTypes}"`,
+            `"${((i.page_classification||{}).page_type || '')}"`,
+            `"${((i.intent||{}).primary_intent || '')}"`,
+            i.seo_score || 0, i.content_score || 0, i.structure_score || 0, i.semantic_score || 0, i.schema_score || 0, i.conversion_score || 0, i.technical_score || 0, i.local_score || 0,
+            `"${(technical.meta_description || '').replace(/"/g, '""')}"`,
+            `"${(technical.canonical || '').replace(/"/g, '""')}"`,
+            `"${(technical.meta_robots || '').replace(/"/g, '""')}"`,
+            blocks.cta?.present ? '1' : '0',
+            blocks.price?.present ? '1' : '0',
+            blocks.faq?.present ? '1' : '0',
+            blocks.reviews?.present ? '1' : '0',
+            blocks.contact?.present ? '1' : '0',
+            blocks.location?.present ? '1' : '0',
+            (i.images_analysis || {}).images_without_alt || 0,
+            (i.images_analysis || {}).alt_coverage_percent || 0,
+            issues.length,
+            `"${issues.filter(x => ['high', 'critical'].includes((x.severity || '').toLowerCase())).map(x => x.id).join('|')}"`,
+            `"${(i.full_text || '').replace(/"/g, '""')}"`
+        ];
+        rows.push(row.join(','));
+    });
+
+    const csvContent = rows.join('\n');
+    const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'laboratorio_resultados.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+}
+
+function clearLab(){
+    document.getElementById('labEntries').innerHTML = '';
+    addLabEntry();
+    document.getElementById('bulkResults').innerHTML = '';
+    lastBulkResults = [];
+    renderRawResults();
+}
+
+function fillSampleUrls(){
+    const sample = [
+        'https://www.wikipedia.org/',
+        'https://www.python.org/',
+        'https://www.mozilla.org/'
+    ];
+    document.getElementById('labEntries').innerHTML = '';
+    sample.forEach((url) => addLabEntry({ url }));
+}
+
+function pasteFromClipboard(){
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+        alert('El portapapeles no está disponible en este navegador.');
+        return;
+    }
+    navigator.clipboard.readText()
+        .then(text => {
+            if (!text) return;
+            const lines = text.split('\n').map(x => x.trim()).filter(Boolean);
+            if (!lines.length) return;
+            document.getElementById('labEntries').innerHTML = '';
+            lines.forEach((url) => addLabEntry({ url }));
+        })
+        .catch(() => {
+            alert('No se ha podido leer del portapapeles.');
+        });
+}
+
+function addLabEntry({ url = '', html = '' } = {}){
+    const container = document.getElementById('labEntries');
+    if (!container) return;
+
+    const row = document.createElement('div');
+    row.className = 'lab-entry-row border rounded p-2 bg-light';
+    row.innerHTML = `
+        <div class="d-flex justify-content-end mb-2">
+            <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeLabEntry(this)">✖</button>
+        </div>
+        <input type="url" class="form-control form-control-sm mb-2 lab-entry-url" placeholder="https://tu-url.com/pagina" value="${url}">
+        <textarea class="form-control form-control-sm lab-entry-html" rows="5" placeholder="Pega aquí el HTML completo (opcional)"></textarea>
+    `;
+    container.appendChild(row);
+    row.querySelector('.lab-entry-html').value = html;
+}
+
+function removeLabEntry(button){
+    const row = button.closest('.lab-entry-row');
+    row?.remove();
+    const remaining = document.querySelectorAll('.lab-entry-row').length;
+    if (!remaining) addLabEntry();
+}
+
+addLabEntry();
+renderRawResults();
+</script>
+{% endblock %}

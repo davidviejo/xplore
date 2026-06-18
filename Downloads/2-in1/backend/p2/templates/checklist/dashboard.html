@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Checklist Legacy{% endblock %}
+{% block content %}
+<div class="container-fluid">
+    <h2 class="mb-4">⚠️ Checklist Legacy</h2>
+    <div class="alert alert-warning" role="alert">
+        Esta pantalla quedó en modo legado y sin soporte activo.
+        El checklist canónico vive en la SPA.
+    </div>
+    <a class="btn btn-primary" href="{{ spa_url }}">Ir al checklist canónico (SPA)</a>
+    <a class="btn btn-outline-secondary ms-2" href="{{ url_for('checklist.redirect_to_spa') }}">Ir por endpoint puente</a>
+</div>
+{% endblock %}
